@@ -341,17 +341,25 @@ function moverAntivirus() {
   ];
 
   for (let av of antivirus) {
-    const velActual = zeroDayTimer > 0 ? av.speed * 0.6 : av.speed;
+    // Redondeamos la velocidad del frame para evitar micro-desalineaciones con decimales
+    const velActual = Math.max(1, Math.round((zeroDayTimer > 0 ? av.speed * 0.6 : av.speed) * 10) / 10);
+
+    // Si por algún motivo quedó detenido, darle un impulso inicial
+    if (av.vx === 0 && av.vy === 0) {
+      av.vx = velActual;
+      av.vy = 0;
+    }
+
+    const centroX = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
+    const centroY = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
+    const cercaDelCentro = Math.abs(av.x - centroX) <= velActual && Math.abs(av.y - centroY) <= velActual;
     const bloqueadoAdelante = !puedeMoverse(av.x + av.vx, av.y + av.vy);
 
-    const distX = Math.abs(av.x - Math.round(av.x / TILE_SIZE) * TILE_SIZE);
-    const distY = Math.abs(av.y - Math.round(av.y / TILE_SIZE) * TILE_SIZE);
-    const centradoEnCelda = distX <= velActual && distY <= velActual;
-
-    if (centradoEnCelda || bloqueadoAdelante) {
-      if (centradoEnCelda) {
-        av.x = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
-        av.y = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
+    if (cercaDelCentro || bloqueadoAdelante) {
+      // Snap limpio al centro de la celda para girar sin rozar muros
+      if (cercaDelCentro) {
+        av.x = centroX;
+        av.y = centroY;
       }
 
       let targetX = player.x;
@@ -370,24 +378,27 @@ function moverAntivirus() {
 
       let mejorDir = null;
       let mejorDist = Infinity;
-      let respaldoDir = null; // Por si la única salida es dar media vuelta
+      let respaldoDir = null;
 
       for (let d of dirs) {
-        const testVx = d.vx * velActual;
-        const testVy = d.vy * velActual;
+        // Probamos un paso completo desde el centro para saber si el pasillo está realmente abierto
+        const pasoX = av.x + d.vx * TILE_SIZE * 0.5;
+        const pasoY = av.y + d.vy * TILE_SIZE * 0.5;
 
-        if (!puedeMoverse(av.x + testVx, av.y + testVy)) continue;
+        if (!puedeMoverse(pasoX, pasoY)) continue;
 
         const esReversa =
-          (av.vx !== 0 && Math.sign(testVx) === -Math.sign(av.vx)) ||
-          (av.vy !== 0 && Math.sign(testVy) === -Math.sign(av.vy));
+          (av.vx !== 0 && Math.sign(d.vx) === -Math.sign(av.vx)) ||
+          (av.vy !== 0 && Math.sign(d.vy) === -Math.sign(av.vy));
 
         if (esReversa) {
           if (!respaldoDir) respaldoDir = d;
           continue;
         }
 
-        let dist = Math.hypot((av.x + testVx) - targetX, (av.y + testVy) - targetY);
+        const sigX = av.x + d.vx * velActual;
+        const sigY = av.y + d.vy * velActual;
+        let dist = Math.hypot(sigX - targetX, sigY - targetY);
         if (av.tipo === 'aleatorio') dist += (Math.random() - 0.5) * 150;
 
         if (dist < mejorDist) {
@@ -400,9 +411,6 @@ function moverAntivirus() {
       if (dirElegida) {
         av.vx = dirElegida.vx * velActual;
         av.vy = dirElegida.vy * velActual;
-      } else {
-        av.vx = -av.vx;
-        av.vy = -av.vy;
       }
     }
 
@@ -410,11 +418,11 @@ function moverAntivirus() {
       av.x += av.vx;
       av.y += av.vy;
     } else {
-      // Si sigue bloqueado por decimales, alinearlo a la celda más cercana
-      av.x = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
-      av.y = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
-      av.vx = 0;
-      av.vy = 0;
+      // Centrar en el tile y forzar cambio de dirección en el siguiente tick
+      av.x = centroX;
+      av.y = centroY;
+      av.vx = -av.vx || velActual;
+      av.vy = -av.vy || 0;
     }
 
     if (av.x < -TILE_SIZE / 2) av.x = canvas.width - TILE_SIZE / 2;
