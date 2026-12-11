@@ -341,7 +341,7 @@ function moverAntivirus() {
   ];
 
   for (let av of antivirus) {
-    const velActual = zeroDayTimer > 0 ? av.speed * 0.6 : av.speed;
+    const velActual = zeroDayTimer > 0 ? av.speed * 0.65 : av.speed;
 
     // Inicializar dirección si no tiene una válida
     if (typeof av.dx !== 'number' || typeof av.dy !== 'number' || (av.dx === 0 && av.dy === 0)) {
@@ -349,16 +349,19 @@ function moverAntivirus() {
       av.dy = 0;
     }
 
-    const centroX = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
-    const centroY = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
-    const enCentro = Math.abs(av.x - centroX) < velActual && Math.abs(av.y - centroY) < velActual;
+    const colActual = Math.round(av.x / TILE_SIZE);
+    const rowActual = Math.round(av.y / TILE_SIZE);
+    const centroX = colActual * TILE_SIZE;
+    const centroY = rowActual * TILE_SIZE;
 
-    if (enCentro) {
+    // Usamos un margen fijo de 2.5px y verificamos que no sea la misma celda que ya evaluó
+    const enCentro = Math.abs(av.x - centroX) <= 2.5 && Math.abs(av.y - centroY) <= 2.5;
+    const idCelda = `${colActual},${rowActual}`;
+
+    if (enCentro && av.ultimaCelda !== idCelda) {
       av.x = centroX;
       av.y = centroY;
-
-      const colActual = Math.round(av.x / TILE_SIZE);
-      const rowActual = Math.round(av.y / TILE_SIZE);
+      av.ultimaCelda = idCelda;
 
       let targetX = player.x;
       let targetY = player.y;
@@ -382,7 +385,6 @@ function moverAntivirus() {
         let nextCol = colActual + d.dx;
         let nextRow = rowActual + d.dy;
 
-        // Soporte para portales laterales en fila 8 (o pasillos abiertos)
         if (nextCol < 0) nextCol = COLS - 1;
         if (nextCol >= COLS) nextCol = 0;
 
@@ -413,6 +415,7 @@ function moverAntivirus() {
       }
     }
 
+    // Avanzar siempre en la dirección elegida
     av.x += av.dx * velActual;
     av.y += av.dy * velActual;
     av.vx = av.dx * velActual;
