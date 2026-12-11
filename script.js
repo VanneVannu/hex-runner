@@ -342,12 +342,14 @@ function moverAntivirus() {
 
   for (let av of antivirus) {
     const velActual = zeroDayTimer > 0 ? av.speed * 0.6 : av.speed;
+    const bloqueadoAdelante = !puedeMoverse(av.x + av.vx, av.y + av.vy);
 
-    const alineadoX = Math.abs(av.x % TILE_SIZE) < velActual;
-    const alineadoY = Math.abs(av.y % TILE_SIZE) < velActual;
+    const distX = Math.abs(av.x - Math.round(av.x / TILE_SIZE) * TILE_SIZE);
+    const distY = Math.abs(av.y - Math.round(av.y / TILE_SIZE) * TILE_SIZE);
+    const centradoEnCelda = distX <= velActual && distY <= velActual;
 
-    if ((alineadoX && alineadoY) || !puedeMoverse(av.x + av.vx, av.y + av.vy)) {
-      if (alineadoX && alineadoY) {
+    if (centradoEnCelda || bloqueadoAdelante) {
+      if (centradoEnCelda) {
         av.x = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
         av.y = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
       }
@@ -368,35 +370,52 @@ function moverAntivirus() {
 
       let mejorDir = null;
       let mejorDist = Infinity;
+      let respaldoDir = null; // Por si la única salida es dar media vuelta
 
       for (let d of dirs) {
-        if (d.vx * velActual === -av.vx && d.vy * velActual === -av.vy) continue;
+        const testVx = d.vx * velActual;
+        const testVy = d.vy * velActual;
 
-        const testX = av.x + d.vx * velActual;
-        const testY = av.y + d.vy * velActual;
+        if (!puedeMoverse(av.x + testVx, av.y + testVy)) continue;
 
-        if (puedeMoverse(testX, testY)) {
-          let dist = Math.hypot(testX - targetX, testY - targetY);
-          if (av.tipo === 'aleatorio') dist += (Math.random() - 0.5) * 150;
+        const esReversa =
+          (av.vx !== 0 && Math.sign(testVx) === -Math.sign(av.vx)) ||
+          (av.vy !== 0 && Math.sign(testVy) === -Math.sign(av.vy));
 
-          if (dist < mejorDist) {
-            mejorDist = dist;
-            mejorDir = d;
-          }
+        if (esReversa) {
+          if (!respaldoDir) respaldoDir = d;
+          continue;
+        }
+
+        let dist = Math.hypot((av.x + testVx) - targetX, (av.y + testVy) - targetY);
+        if (av.tipo === 'aleatorio') dist += (Math.random() - 0.5) * 150;
+
+        if (dist < mejorDist) {
+          mejorDist = dist;
+          mejorDir = d;
         }
       }
 
-      if (mejorDir) {
-        av.vx = mejorDir.vx * velActual;
-        av.vy = mejorDir.vy * velActual;
+      const dirElegida = mejorDir || respaldoDir;
+      if (dirElegida) {
+        av.vx = dirElegida.vx * velActual;
+        av.vy = dirElegida.vy * velActual;
       } else {
         av.vx = -av.vx;
         av.vy = -av.vy;
       }
     }
 
-    av.x += av.vx;
-    av.y += av.vy;
+    if (puedeMoverse(av.x + av.vx, av.y + av.vy)) {
+      av.x += av.vx;
+      av.y += av.vy;
+    } else {
+      // Si sigue bloqueado por decimales, alinearlo a la celda más cercana
+      av.x = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
+      av.y = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
+      av.vx = 0;
+      av.vy = 0;
+    }
 
     if (av.x < -TILE_SIZE / 2) av.x = canvas.width - TILE_SIZE / 2;
     if (av.x > canvas.width - TILE_SIZE / 2) av.x = -TILE_SIZE / 2;
