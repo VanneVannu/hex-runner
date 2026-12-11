@@ -15,41 +15,27 @@ body {
   overflow: hidden;
 }
 
-/* ===================================================
-   3. CAPA CRT Y BOTÓN FLOTANTE
-   =================================================== */
-.btn-regresar-arcade {
+.btn-arcade-hub {
   position: fixed;
-  top: 15px;
-  left: 15px;
-  background: #120924;
-  border: 2px solid #ff3355;
-  color: #ff3355;
+  top: 16px;
+  left: 16px;
   padding: 8px 14px;
-  text-decoration: none;
-  font-size: 0.85rem;
-  font-weight: bold;
+  background: rgba(6, 78, 59, 0.35);
+  border: 1px solid #10b981;
   border-radius: 4px;
-  z-index: 1000;
+  color: #34d399;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  z-index: 100;
   transition: all 0.2s ease;
 }
 
-.btn-regresar-arcade:hover {
-  background: #ff3355;
-  color: #000;
-  box-shadow: 0 0 15px #ff3355;
-}
-
-.efecto-crt-lineas {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%);
-  background-size: 100% 4px;
-  z-index: 10;
-  pointer-events: none;
+.btn-arcade-hub:hover {
+  background: #10b981;
+  color: #030712;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
 }
 
 .oculto {
