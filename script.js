@@ -334,33 +334,31 @@ function actualizarJuego() {
 
 function moverAntivirus() {
   const dirs = [
-    { vx: 0, vy: -1 },
-    { vx: 0, vy: 1 },
-    { vx: -1, vy: 0 },
-    { vx: 1, vy: 0 }
+    { dx: 0, dy: -1 },
+    { dx: 0, dy: 1 },
+    { dx: -1, dy: 0 },
+    { dx: 1, dy: 0 }
   ];
 
   for (let av of antivirus) {
-    // Redondeamos la velocidad del frame para evitar micro-desalineaciones con decimales
-    const velActual = Math.max(1, Math.round((zeroDayTimer > 0 ? av.speed * 0.6 : av.speed) * 10) / 10);
+    const velActual = zeroDayTimer > 0 ? av.speed * 0.6 : av.speed;
 
-    // Si por algún motivo quedó detenido, darle un impulso inicial
-    if (av.vx === 0 && av.vy === 0) {
-      av.vx = velActual;
-      av.vy = 0;
+    // Inicializar dirección si no tiene una válida
+    if (typeof av.dx !== 'number' || typeof av.dy !== 'number' || (av.dx === 0 && av.dy === 0)) {
+      av.dx = 1;
+      av.dy = 0;
     }
 
     const centroX = Math.round(av.x / TILE_SIZE) * TILE_SIZE;
     const centroY = Math.round(av.y / TILE_SIZE) * TILE_SIZE;
-    const cercaDelCentro = Math.abs(av.x - centroX) <= velActual && Math.abs(av.y - centroY) <= velActual;
-    const bloqueadoAdelante = !puedeMoverse(av.x + av.vx, av.y + av.vy);
+    const enCentro = Math.abs(av.x - centroX) < velActual && Math.abs(av.y - centroY) < velActual;
 
-    if (cercaDelCentro || bloqueadoAdelante) {
-      // Snap limpio al centro de la celda para girar sin rozar muros
-      if (cercaDelCentro) {
-        av.x = centroX;
-        av.y = centroY;
-      }
+    if (enCentro) {
+      av.x = centroX;
+      av.y = centroY;
+
+      const colActual = Math.round(av.x / TILE_SIZE);
+      const rowActual = Math.round(av.y / TILE_SIZE);
 
       let targetX = player.x;
       let targetY = player.y;
@@ -381,23 +379,24 @@ function moverAntivirus() {
       let respaldoDir = null;
 
       for (let d of dirs) {
-        // Probamos un paso completo desde el centro para saber si el pasillo está realmente abierto
-        const pasoX = av.x + d.vx * TILE_SIZE * 0.5;
-        const pasoY = av.y + d.vy * TILE_SIZE * 0.5;
+        let nextCol = colActual + d.dx;
+        let nextRow = rowActual + d.dy;
 
-        if (!puedeMoverse(pasoX, pasoY)) continue;
+        // Soporte para portales laterales en fila 8 (o pasillos abiertos)
+        if (nextCol < 0) nextCol = COLS - 1;
+        if (nextCol >= COLS) nextCol = 0;
 
-        const esReversa =
-          (av.vx !== 0 && Math.sign(d.vx) === -Math.sign(av.vx)) ||
-          (av.vy !== 0 && Math.sign(d.vy) === -Math.sign(av.vy));
+        if (nextRow < 0 || nextRow >= ROWS) continue;
+        if (gridActual[nextRow][nextCol] === 1) continue;
 
+        const esReversa = d.dx === -av.dx && d.dy === -av.dy;
         if (esReversa) {
           if (!respaldoDir) respaldoDir = d;
           continue;
         }
 
-        const sigX = av.x + d.vx * velActual;
-        const sigY = av.y + d.vy * velActual;
+        const sigX = (colActual + d.dx) * TILE_SIZE;
+        const sigY = (rowActual + d.dy) * TILE_SIZE;
         let dist = Math.hypot(sigX - targetX, sigY - targetY);
         if (av.tipo === 'aleatorio') dist += (Math.random() - 0.5) * 150;
 
@@ -407,24 +406,19 @@ function moverAntivirus() {
         }
       }
 
-      const dirElegida = mejorDir || respaldoDir;
-      if (dirElegida) {
-        av.vx = dirElegida.vx * velActual;
-        av.vy = dirElegida.vy * velActual;
+      const elegida = mejorDir || respaldoDir;
+      if (elegida) {
+        av.dx = elegida.dx;
+        av.dy = elegida.dy;
       }
     }
 
-    if (puedeMoverse(av.x + av.vx, av.y + av.vy)) {
-      av.x += av.vx;
-      av.y += av.vy;
-    } else {
-      // Centrar en el tile y forzar cambio de dirección en el siguiente tick
-      av.x = centroX;
-      av.y = centroY;
-      av.vx = -av.vx || velActual;
-      av.vy = -av.vy || 0;
-    }
+    av.x += av.dx * velActual;
+    av.y += av.dy * velActual;
+    av.vx = av.dx * velActual;
+    av.vy = av.dy * velActual;
 
+    // Portales laterales
     if (av.x < -TILE_SIZE / 2) av.x = canvas.width - TILE_SIZE / 2;
     if (av.x > canvas.width - TILE_SIZE / 2) av.x = -TILE_SIZE / 2;
   }
